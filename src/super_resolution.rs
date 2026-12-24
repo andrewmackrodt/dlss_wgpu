@@ -30,6 +30,7 @@ impl DlssSuperResolution {
     pub fn new(
         upscaled_resolution: [u32; 2],
         perf_quality_mode: DlssPerfQualityMode,
+        preset: DlssPreset,
         feature_flags: DlssFeatureFlags,
         sdk: Arc<Mutex<DlssSdk>>,
         device: &Device,
@@ -62,6 +63,16 @@ impl DlssSuperResolution {
             optimal_render_resolution = upscaled_resolution;
             min_render_resolution = upscaled_resolution;
             max_render_resolution = upscaled_resolution;
+        }
+
+        for name in [
+            NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA.as_ptr(),
+            NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality.as_ptr(),
+            NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced.as_ptr(),
+            NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance.as_ptr(),
+            NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance.as_ptr(),
+        ] {
+            unsafe { NVSDK_NGX_Parameter_SetUI(locked_sdk.parameters, name.cast(), preset as u32) };
         }
 
         let mut create_params = NVSDK_NGX_DLSS_Create_Params {
@@ -251,13 +262,9 @@ impl Drop for DlssSuperResolution {
     fn drop(&mut self) {
         unsafe {
             let hal_device = self.device.as_hal::<Vulkan>().unwrap();
-            hal_device
-                .raw_device()
-                .device_wait_idle()
-                .expect("Failed to wait for idle device when destroying DlssSuperResolution");
-
-            check_ngx_result(NVSDK_NGX_VULKAN_ReleaseFeature(self.feature))
-                .expect("Failed to destroy DlssSuperResolution feature");
+            // A lost device fails both: the errors are dropped (as in `DlssSdk`).
+            let _ = hal_device.raw_device().device_wait_idle();
+            let _ = check_ngx_result(NVSDK_NGX_VULKAN_ReleaseFeature(self.feature));
         }
     }
 }

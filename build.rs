@@ -34,10 +34,13 @@ fn main() {
     }
     println!("cargo:rustc-link-search=native={lib_dir}");
     if target_os == "windows" {
-        #[cfg(not(target_feature = "crt-static"))]
-        println!("cargo:rustc-link-lib=static=nvsdk_ngx_d");
-        #[cfg(target_feature = "crt-static")]
-        println!("cargo:rustc-link-lib=static=nvsdk_ngx_s");
+        // The target's C runtime, not the build script's own.
+        let features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+        if features.split(',').any(|f| f == "crt-static") {
+            println!("cargo:rustc-link-lib=static=nvsdk_ngx_s");
+        } else {
+            println!("cargo:rustc-link-lib=static=nvsdk_ngx_d");
+        }
     } else {
         println!("cargo:rustc-link-lib=static=nvsdk_ngx");
         println!("cargo:rustc-link-lib=dylib=stdc++");

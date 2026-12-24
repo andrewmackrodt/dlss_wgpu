@@ -1,3 +1,11 @@
+# Unreleased (this fork, on v6.0.1)
+
+* `DlssSdk::new` no longer calls `NVSDK_NGX_UpdateFeature` (an online update check, opt-in by NVIDIA's guide)
+* `DlssSuperResolution::new` takes a `DlssPreset`
+* Dropping `DlssSdk` or `DlssSuperResolution` after the device was lost no longer panics
+* The DLSS library is also looked for beside the executable
+* `build.rs` picks the static or dynamic C runtime by the target, not by the host
+
 # v6.0.1
 
 * Fix `DlssSuperResolution::render_resolution` returning the minimum render resolution instead of the optimal one for the chosen quality mode

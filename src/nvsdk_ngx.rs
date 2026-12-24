@@ -69,6 +69,18 @@ impl DlssPerfQualityMode {
     }
 }
 
+/// The model DLSS Super Resolution runs (`NVSDK_NGX_DLSS_Hint_Render_Preset`, section 3.12 of the DLSS programming
+/// guide), the same for every quality mode. `Default` lets NVIDIA's library choose, and a later library may choose another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u32)]
+pub enum DlssPreset {
+    Default = 0,
+    J = 10,
+    K = 11,
+    L = 12,
+    M = 13,
+}
+
 bitflags::bitflags! {
     /// Flags for creating a DLSS context.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

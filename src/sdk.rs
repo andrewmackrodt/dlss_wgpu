@@ -2,7 +2,6 @@ use crate::{feature_info::with_feature_info, nvsdk_ngx::*};
 use std::{
     ptr,
     sync::{Arc, Mutex},
-    thread,
 };
 use uuid::Uuid;
 use wgpu::{Device, hal::api::Vulkan};
@@ -16,10 +15,9 @@ pub struct DlssSdk {
 impl DlssSdk {
     /// Creates the DLSS SDK.
     ///
-    /// This should be done once per application.
+    /// This should be done once per device. It never asks NVIDIA's server for updates: `NVSDK_NGX_UpdateFeature` is opt-in
+    /// (section 2.4 of the DLSS programming guide), and an application that wants it calls it itself.
     pub fn new(project_id: Uuid, device: Device) -> Result<Arc<Mutex<Self>>, DlssError> {
-        check_for_updates(project_id);
-
         let mut parameters = ptr::null_mut();
         unsafe {
             let hal_device = device.as_hal::<Vulkan>().unwrap();
@@ -73,38 +71,14 @@ impl DlssSdk {
     }
 }
 
-fn check_for_updates(project_id: Uuid) {
-    thread::spawn(move || {
-        with_feature_info(
-            project_id,
-            NVSDK_NGX_Feature_NVSDK_NGX_Feature_SuperSampling,
-            |feature_info| unsafe {
-                NVSDK_NGX_UpdateFeature(&feature_info.Identifier, feature_info.FeatureID);
-            },
-        );
-        with_feature_info(
-            project_id,
-            NVSDK_NGX_Feature_NVSDK_NGX_Feature_RayReconstruction,
-            |feature_info| unsafe {
-                NVSDK_NGX_UpdateFeature(&feature_info.Identifier, feature_info.FeatureID);
-            },
-        );
-    });
-}
-
 impl Drop for DlssSdk {
     fn drop(&mut self) {
         unsafe {
             let hal_device = self.device.as_hal::<Vulkan>().unwrap();
-            hal_device
-                .raw_device()
-                .device_wait_idle()
-                .expect("Failed to wait for idle device when destroying DlssSdk");
-
-            check_ngx_result(NVSDK_NGX_VULKAN_DestroyParameters(self.parameters))
-                .expect("Failed to destroy DlssSdk parameters");
-            check_ngx_result(NVSDK_NGX_VULKAN_Shutdown1(hal_device.raw_device().handle()))
-                .expect("Failed to destroy DlssSdk");
+            // A lost device fails these: there is nothing left to wait for or to free, so the errors are dropped.
+            let _ = hal_device.raw_device().device_wait_idle();
+            let _ = check_ngx_result(NVSDK_NGX_VULKAN_DestroyParameters(self.parameters));
+            let _ = check_ngx_result(NVSDK_NGX_VULKAN_Shutdown1(hal_device.raw_device().handle()));
         }
     }
 }

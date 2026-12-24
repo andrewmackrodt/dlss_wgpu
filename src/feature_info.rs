@@ -71,6 +71,11 @@ fn get_shared_library_paths() -> Vec<Vec<wchar_t>> {
         shared_library_paths.push(os_str_to_wchar(&OsString::from(sdk_path)));
     }
 
+    // And beside the executable.
+    if let Some(dir) = env::current_exe().ok().as_deref().and_then(|exe| exe.parent()) {
+        shared_library_paths.push(os_str_to_wchar(dir.as_os_str()));
+    }
+
     shared_library_paths
 }
 
