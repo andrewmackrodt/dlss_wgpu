@@ -1,7 +1,7 @@
 use crate::nvsdk_ngx::*;
 use std::{
-    env::{self, var},
-    ffi::{CString, OsStr, OsString},
+    env,
+    ffi::{CString, OsStr},
     ptr,
 };
 use uuid::Uuid;
@@ -57,18 +57,18 @@ where
 fn get_shared_library_paths() -> Vec<Vec<wchar_t>> {
     let mut shared_library_paths = vec![];
 
-    // Set by build.rs
-    let platform = env!("DLSS_SDK_PLATFORM");
-
-    #[cfg(feature = "debug_overlay")]
-    let profile = "dev";
-    #[cfg(not(feature = "debug_overlay"))]
-    let profile = "rel";
-
-    // Look in $DLSS_SDK if set
-    let sdk_path = var("DLSS_SDK").map(|sdk| format!("{sdk}/lib/{platform}/{profile}"));
-    if let Ok(sdk_path) = sdk_path.as_ref() {
-        shared_library_paths.push(os_str_to_wchar(&OsString::from(sdk_path)));
+    // Look in $DLSS_SDK if set: for development only, an application that ships leaves the feature off
+    #[cfg(feature = "sdk_library")]
+    if let Ok(sdk) = env::var("DLSS_SDK") {
+        // Set by build.rs
+        let platform = env!("DLSS_SDK_PLATFORM");
+        let profile = if cfg!(feature = "debug_overlay") {
+            "dev"
+        } else {
+            "rel"
+        };
+        let sdk_path = std::ffi::OsString::from(format!("{sdk}/lib/{platform}/{profile}"));
+        shared_library_paths.push(os_str_to_wchar(&sdk_path));
     }
 
     // And beside the executable.

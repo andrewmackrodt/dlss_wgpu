@@ -40,21 +40,20 @@ impl DlssSdk {
                 ))
             })?;
 
-            check_ngx_result(NVSDK_NGX_VULKAN_GetCapabilityParameters(&mut parameters))?;
-
-            let mut dlss_supported = 0;
-            let result = check_ngx_result(NVSDK_NGX_Parameter_GetI(
-                parameters,
-                NVSDK_NGX_Parameter_SuperSampling_Available.as_ptr().cast(),
-                &mut dlss_supported,
-            ));
-            if result.is_err() {
-                check_ngx_result(NVSDK_NGX_VULKAN_DestroyParameters(parameters))?;
-                result?;
+            // From here on NGX runs on the device: an error shuts it down again.
+            let mut available =
+                check_ngx_result(NVSDK_NGX_VULKAN_GetCapabilityParameters(&mut parameters));
+            if available.is_ok() {
+                available = super_sampling_available(parameters);
+                if available.is_err() {
+                    let _ = check_ngx_result(NVSDK_NGX_VULKAN_DestroyParameters(parameters));
+                }
             }
-            if dlss_supported == 0 {
-                check_ngx_result(NVSDK_NGX_VULKAN_DestroyParameters(parameters))?;
-                return Err(DlssError::FeatureNotSupported);
+            if let Err(e) = available {
+                let _ = check_ngx_result(NVSDK_NGX_VULKAN_Shutdown1(
+                    hal_device.raw_device().handle(),
+                ));
+                return Err(e);
             }
         }
 
@@ -69,6 +68,27 @@ impl DlssSdk {
         })?;
         Ok(vram_allocated_bytes)
     }
+}
+
+/// Whether NGX offers DLSS Super Resolution, and else why not, as the programming guide reads it: the driver is too old
+/// ([`DlssError::OutOfDate`]), or what the feature's own start gave (its library missing, a card without it).
+unsafe fn super_sampling_available(parameters: *mut NVSDK_NGX_Parameter) -> Result<(), DlssError> {
+    let get = |name: &[u8]| {
+        let mut value = 0;
+        check_ngx_result(unsafe {
+            NVSDK_NGX_Parameter_GetI(parameters, name.as_ptr().cast(), &mut value)
+        })
+        .map(|()| value)
+    };
+    if get(NVSDK_NGX_Parameter_SuperSampling_Available)? != 0 {
+        return Ok(());
+    }
+    if get(NVSDK_NGX_Parameter_SuperSampling_NeedsUpdatedDriver).is_ok_and(|needs| needs != 0) {
+        return Err(DlssError::OutOfDate);
+    }
+    let started = get(NVSDK_NGX_Parameter_SuperSampling_FeatureInitResult)?;
+    check_ngx_result(started as NVSDK_NGX_Result)?;
+    Err(DlssError::FeatureNotSupported)
 }
 
 impl Drop for DlssSdk {

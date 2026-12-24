@@ -70,6 +70,20 @@ pub fn register_instance_extensions(
     result
 }
 
+/// Whether `instance`, made without [`create_instance`] or [`register_instance_extensions`], already has the extensions
+/// DLSS Super Resolution requires. wgpu enables `VK_KHR_get_physical_device_properties2` itself, so it usually does.
+pub fn super_resolution_instance_extensions_enabled(
+    project_id: Uuid,
+    instance: &wgpu::hal::vulkan::InstanceShared,
+) -> Result<bool, RegisterInstanceExtensionsError> {
+    let (mut required, _) = required_instance_extensions(
+        project_id,
+        NVSDK_NGX_Feature_NVSDK_NGX_Feature_SuperSampling,
+        instance.entry(),
+    )?;
+    Ok(required.all(|extension| instance.extensions().contains(&extension)))
+}
+
 /// Creates a wgpu [`Device`] and [`Queue`] with the extensions required for DLSS.
 ///
 /// If the current system does not support a given feature, it will set the corresponding variable in `feature_support` to false.

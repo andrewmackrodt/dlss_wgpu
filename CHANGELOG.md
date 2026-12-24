@@ -3,7 +3,9 @@
 * `DlssSdk::new` no longer calls `NVSDK_NGX_UpdateFeature` (an online update check, opt-in by NVIDIA's guide)
 * `DlssSuperResolution::new` takes a `DlssPreset`
 * Dropping `DlssSdk` or `DlssSuperResolution` after the device was lost no longer panics
-* The DLSS library is also looked for beside the executable
+* The DLSS library is looked for beside the executable, and in `$DLSS_SDK` only with the feature `sdk_library`
+* `DlssSdk::new` says why DLSS is not available (an old driver, a missing library), and shuts NGX down after an error
+* Add `super_resolution_instance_extensions_enabled`
 * `build.rs` picks the static or dynamic C runtime by the target, not by the host
 
 # v6.0.1

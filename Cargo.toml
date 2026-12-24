@@ -21,4 +21,6 @@ cc = "1"
 
 [features]
 debug_overlay = []
+# Look for the DLSS library in $DLSS_SDK first, not beside the executable alone
+sdk_library = []
 mock = []
