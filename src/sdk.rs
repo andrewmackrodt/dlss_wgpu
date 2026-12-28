@@ -57,6 +57,16 @@ impl DlssSdk {
             }
         }
 
+        // A released feature's memory is freed, not cached by NGX until its shutdown (section 3.14 of the programming guide):
+        // an application that changes its size or its mode would otherwise keep every one it ever had.
+        unsafe {
+            NVSDK_NGX_Parameter_SetI(
+                parameters,
+                NVSDK_NGX_Parameter_FreeMemOnReleaseFeature.as_ptr().cast(),
+                1,
+            );
+        }
+
         Ok(Arc::new(Mutex::new(Self { parameters, device })))
     }
 
